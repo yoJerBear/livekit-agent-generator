@@ -1,0 +1,90 @@
+# Trigger outbound calls with:
+# lk dispatch create --agent-name {{AGENT_NAME}}-outbound --metadata '{"phone_number": "+1XXXXXXXXXX", "customer_name": "Jane"}'
+# NOTE: This file intentionally ships as a scaffold for future implementation.
+# It is generated so teams can review outbound design and discuss constraints
+# (SIP trunking, compliance, call flows) before enabling production dial-out.
+
+import json
+import os
+
+from dotenv import load_dotenv
+from livekit import agents
+from livekit.agents import Agent, AgentSession, JobContext, WorkerOptions, room_io
+from livekit.plugins import cartesia, deepgram, noise_cancellation, openai, silero
+
+load_dotenv(".env.local")
+
+
+class EndCallTool:
+    name = "end_call"
+    description = "Hang up the current phone call gracefully."
+
+    async def __call__(self, ctx: JobContext):
+        await ctx.room.disconnect()
+        return "Call ended."
+
+
+class OutboundCallerAgent(Agent):
+    def __init__(self, ctx: JobContext):
+        super().__init__(
+            instructions={{INSTRUCTIONS}},
+            stt=deepgram.STT(model="nova-3"),
+            llm=openai.LLM(model="gpt-4o-mini"),
+            tts=cartesia.TTS(
+                voice=os.getenv("CARTESIA_VOICE_ID", "{{CARTESIA_VOICE_ID}}")
+            ),
+            vad=silero.VAD.load(),
+            tools=[EndCallTool()],
+        )
+        self.ctx = ctx
+
+
+async def entrypoint(ctx: JobContext):
+    await ctx.connect()
+    session = AgentSession()
+
+    metadata = {}
+    if ctx.job.metadata:
+        try:
+            metadata = json.loads(ctx.job.metadata)
+        except json.JSONDecodeError:
+            metadata = {}
+
+    phone_number = metadata.get("phone_number")
+    if not phone_number:
+        raise ValueError("job metadata must include phone_number")
+
+    # FUTURE IMPLEMENTATION (uncomment when outbound SIP is ready):
+    # await session.start(
+    #     agent=OutboundCallerAgent(ctx),
+    #     room=ctx.room,
+    #     room_input_options=room_io.RoomInputOptions(
+    #         noise_cancellation=noise_cancellation.BVCTelephony()
+    #     ),
+    #     room_output_options=room_io.RoomOutputOptions(transcription_enabled=True),
+    # )
+    # await ctx.add_sip_participant(
+    #     trunk_id=os.getenv("LIVEKIT_SIP_TRUNK_ID", "{{SIP_TRUNK_ID}}"),
+    #     call_to=phone_number,
+    #     participant_identity=f"callee-{phone_number}",
+    # )
+    # await ctx.wait_for_participant()
+    #
+    # Why this is scaffolded:
+    # - outbound workflows usually require legal/compliance review
+    # - trunk setup and call routing differ by environment
+    # - teams may need escalation logic and DNC checks before launch
+    raise NotImplementedError(
+        "Outbound calling scaffold generated. Uncomment FUTURE IMPLEMENTATION "
+        "block after SIP trunk + policy workflow are finalized."
+    )
+
+
+server = WorkerOptions(
+    entrypoint_fnc=entrypoint,
+    agent_name="{{AGENT_NAME}}-outbound",
+)
+
+
+if __name__ == "__main__":
+    agents.cli.run_app(server)

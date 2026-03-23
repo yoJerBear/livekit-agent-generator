@@ -1,0 +1,8 @@
+.env.local
+output/
+__pycache__/
+venv/
+.venv/
+*.pyc
+tools/
+*.zip

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>LiveKit Agent Generator</title>
+    <style>
+      :root {
+        --bg: #ffffff;
+        --text: #111111;
+        --muted: #666666;
+        --border: #dddddd;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: Arial, Helvetica, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .container {
+        max-width: 760px;
+        margin: 40px auto;
+        padding: 0 16px;
+      }
+      h1 {
+        margin-bottom: 8px;
+      }
+      p.sub {
+        color: var(--muted);
+        margin-top: 0;
+      }
+      fieldset {
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        margin: 20px 0;
+        padding: 16px;
+      }
+      legend {
+        font-weight: 700;
+        padding: 0 8px;
+      }
+      label {
+        display: block;
+        margin: 12px 0 6px;
+        font-weight: 600;
+      }
+      input[type="text"],
+      select,
+      textarea {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        font: inherit;
+      }
+      textarea {
+        min-height: 90px;
+        resize: vertical;
+      }
+      .checks label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 500;
+        margin: 10px 0;
+      }
+      button {
+        width: 100%;
+        background: #111111;
+        color: #ffffff;
+        border: none;
+        padding: 12px 14px;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+      }
+      .status {
+        margin-top: 14px;
+        color: var(--muted);
+      }
+      .success {
+        color: #0c5d1f;
+      }
+      .error {
+        color: #8f1010;
+      }
+      .footer {
+        margin-top: 28px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="container">
+      <h1>LiveKit Agent Generator</h1>
+      <p class="sub">Generate production-ready LiveKit voice agents from one form.</p>
+
+      <form id="generatorForm">
+        <fieldset>
+          <legend>About Your Business</legend>
+
+          <label for="business_name">What's your business called?</label>
+          <input id="business_name" name="business_name" type="text" required />
+
+          <label for="use_case">Primary use case</label>
+          <select id="use_case" name="use_case" required>
+            <option value="">Choose one</option>
+            <option>Customer Support</option>
+            <option>Appointment Booking</option>
+            <option>Sales Outreach</option>
+            <option>General Assistant</option>
+          </select>
+        </fieldset>
+
+        <fieldset>
+          <legend>Agent Configuration</legend>
+
+          <label for="agent_tone">Agent tone</label>
+          <select id="agent_tone" name="agent_tone" required>
+            <option value="">Choose one</option>
+            <option>Professional</option>
+            <option>Friendly</option>
+            <option>Concise</option>
+            <option>Empathetic</option>
+          </select>
+
+          <label for="agent_name">What should the agent call itself?</label>
+          <input id="agent_name" name="agent_name" type="text" required />
+
+          <label for="greeting">Write a sample greeting the agent should use</label>
+          <textarea id="greeting" name="greeting" required></textarea>
+
+          <label for="faq_1_q">Most common customer question</label>
+          <input id="faq_1_q" name="faq_1_q" type="text" />
+          <label for="faq_1_a">Answer</label>
+          <input id="faq_1_a" name="faq_1_a" type="text" />
+
+          <label for="faq_2_q">Second common customer question</label>
+          <input id="faq_2_q" name="faq_2_q" type="text" />
+          <label for="faq_2_a">Answer</label>
+          <input id="faq_2_a" name="faq_2_a" type="text" />
+
+          <div class="checks">
+            <label>
+              <input id="needs_phone" name="needs_phone" type="checkbox" />
+              Include phone agent (requires LiveKit phone number)
+            </label>
+            <label>
+              <input id="needs_outbound" name="needs_outbound" type="checkbox" />
+              Include outbound calling agent
+            </label>
+          </div>
+        </fieldset>
+
+        <button id="submitBtn" type="submit">Generate Agents</button>
+        <div id="status" class="status"></div>
+      </form>
+
+      <p class="footer">Powered by LiveKit Agents</p>
+    </main>
+
+    <script>
+      const form = document.getElementById("generatorForm");
+      const submitBtn = document.getElementById("submitBtn");
+      const statusEl = document.getElementById("status");
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        statusEl.className = "status";
+        statusEl.textContent = "Generating agents...";
+        submitBtn.disabled = true;
+
+        const payload = {
+          business_name: form.business_name.value.trim(),
+          use_case: form.use_case.value,
+          agent_tone: form.agent_tone.value,
+          agent_name: form.agent_name.value.trim(),
+          greeting: form.greeting.value.trim(),
+          faq_1_q: form.faq_1_q.value.trim(),
+          faq_1_a: form.faq_1_a.value.trim(),
+          faq_2_q: form.faq_2_q.value.trim(),
+          faq_2_a: form.faq_2_a.value.trim(),
+          needs_phone: form.needs_phone.checked,
+          needs_outbound: form.needs_outbound.checked
+        };
+
+        try {
+          const response = await fetch("/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+
+          const result = await response.json();
+          if (!response.ok || !result.success) {
+            throw new Error(result.error || "Failed to generate files.");
+          }
+
+          statusEl.className = "status success";
+          statusEl.textContent = `Generated ${result.files.join(", ")} in ${result.output_dir}`;
+        } catch (err) {
+          statusEl.className = "status error";
+          statusEl.textContent = err.message || "Something went wrong.";
+        } finally {
+          submitBtn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,60 @@
+# This agent is designed for web/mobile frontends and pairs with LiveKit React Components:
+# https://docs.livekit.io/agents/start/voice-ai-quickstart/
+
+import os
+import asyncio
+
+from dotenv import load_dotenv
+from livekit import agents
+from livekit.agents import Agent, AgentSession, WorkerOptions, room_io
+from livekit.plugins import cartesia, deepgram, noise_cancellation, openai, silero
+
+load_dotenv(".env.local")
+
+
+class VoiceAssistantAgent(Agent):
+    def __init__(self):
+        super().__init__(
+            instructions={{INSTRUCTIONS}},
+            stt=deepgram.STT(model="nova-3"),
+            llm=openai.LLM(model="gpt-4o-mini"),
+            tts=cartesia.TTS(
+                voice=os.getenv("CARTESIA_VOICE_ID", "{{CARTESIA_VOICE_ID}}")
+            ),
+            vad=silero.VAD.load(),
+        )
+
+
+async def entrypoint(ctx: agents.JobContext):
+    await ctx.connect()
+    session = AgentSession()
+
+    @session.on("transcript")
+    def _handle_transcript(event):
+        # Publish transcript payload so frontend clients can render live captions.
+        asyncio.create_task(
+            ctx.room.local_participant.publish_data(
+                str(event).encode("utf-8"),
+                topic="agent.transcript",
+            )
+        )
+
+    await session.start(
+        agent=VoiceAssistantAgent(),
+        room=ctx.room,
+        room_input_options=room_io.RoomInputOptions(
+            noise_cancellation=noise_cancellation.BVC()
+        ),
+        room_output_options=room_io.RoomOutputOptions(transcription_enabled=True),
+    )
+    await session.generate_reply(user_input={{GREETING}})
+
+
+server = WorkerOptions(
+    entrypoint_fnc=entrypoint,
+    agent_name="{{AGENT_NAME}}",
+)
+
+
+if __name__ == "__main__":
+    agents.cli.run_app(server)
